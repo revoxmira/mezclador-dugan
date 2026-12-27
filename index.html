@@ -1,0 +1,970 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<title>Mezclador automático Dugan · panchomira</title>
+<meta name="description" content="Mezclador automático tipo Dugan para 2 a 4 pistas de voz: ganancia compartida, demo con voces de verdad, A/B y exportación WAV 48 kHz 24 bits, todo en tu dispositivo.">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#171713">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#e9e7e1; --panel:#f4f2ec; --panel2:#dedbd2; --ink:#171713; --muted:#5d5a52;
+    --line:#c9c5b9; --accent:#b44d12; --accent-ink:#fff7ef; --bar:#111110; --bar-ink:#e8e6de;
+    --good:#1d7a3a; --warn:#9a6206; --bad:#b3261e; --field:#fffdf8;
+    --t1:#0e7c86; --t2:#c25e10; --t3:#5b5bd6; --t4:#a03d7c;
+    --shadow:0 10px 30px rgba(30,28,20,.12);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#161613; --panel:#201f1c; --panel2:#2a2925; --ink:#f0eee6; --muted:#aaa69a;
+      --line:#3a3833; --accent:#e0702a; --accent-ink:#1c1005; --bar:#0b0b0a; --bar-ink:#e8e6de;
+      --good:#4cc26e; --warn:#e0a83e; --bad:#ff7a70; --field:#26251f;
+      --t1:#35b6c2; --t2:#ef8a3c; --t3:#9a9af0; --t4:#e07ab5;
+      --shadow:0 10px 30px rgba(0,0,0,.45);
+    }
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none !important}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+    line-height:1.5;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  main{max-width:1020px;margin:0 auto;padding:28px 18px 56px}
+  h1{font-size:clamp(30px,5.4vw,46px);line-height:1.08;margin:0 0 12px;letter-spacing:-.02em;font-weight:800}
+  .lede{font-size:17px;color:var(--muted);max-width:760px;margin:0 0 22px}
+  .lede strong{color:var(--ink)}
+  button{font:inherit;cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);
+    background:var(--field);color:var(--ink);padding:10px 16px;font-weight:600}
+  button:hover{border-color:var(--muted)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  button.primary:hover{filter:brightness(1.07)}
+  button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  input[type="range"]{width:100%;min-height:36px;accent-color:var(--accent);margin:0}
+  .mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+
+  .console{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+  .statusbar{background:var(--bar);color:var(--bar-ink);padding:12px 16px;
+    font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:13px}
+  .statusbar .row{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center}
+  .statusbar .brand{color:#f2a541;font-weight:600;letter-spacing:.06em}
+  .statusbar .right{margin-left:auto;color:#57d977;font-weight:600}
+  .statusbar .dim{color:#a9a79c}
+  .pad{padding:20px}
+  @media(max-width:560px){.pad{padding:16px 14px} main{padding:20px 12px 48px}}
+
+  .drop{border:2px dashed var(--line);border-radius:14px;padding:22px 18px;text-align:center;background:var(--field)}
+  .drop.over{border-color:var(--accent);background:var(--panel2)}
+  .drop h2{margin:0 0 6px;font-size:19px}
+  .drop p{margin:0 auto 16px;color:var(--muted);max-width:560px;font-size:15px}
+  .btnrow{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+  .btnrow.left{justify-content:flex-start}
+  .note{font-size:13.5px;color:var(--muted);margin:12px 0 0}
+  .note.warn{color:var(--warn);font-weight:600}
+  .note.bad{color:var(--bad);font-weight:600}
+  .progress{height:8px;border-radius:99px;background:var(--panel2);overflow:hidden;margin-top:14px;display:none}
+  .progress.on{display:block}
+  .progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s}
+
+  .tracks{display:grid;gap:12px;margin-top:18px}
+  .track{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--field)}
+  .track .head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .dot{width:14px;height:14px;border-radius:50%;flex:none}
+  .track .name{font-weight:700;word-break:break-all}
+  .track .meta{color:var(--muted);font-size:13.5px;font-family:"IBM Plex Mono",monospace}
+  .track .spacer{flex:1}
+  .track button{min-height:38px;padding:6px 12px;font-size:14px}
+  .gainline{display:flex;align-items:center;gap:12px;margin-top:12px}
+  .gainbar{flex:1;height:14px;border-radius:99px;background:var(--panel2);overflow:hidden}
+  .gainbar i{display:block;height:100%;width:0;border-radius:99px;transition:width .08s linear}
+  .gaindb{font-family:"IBM Plex Mono",monospace;font-size:14px;min-width:104px;text-align:right}
+  .track .stats{color:var(--muted);font-size:13.5px;margin-top:8px;font-family:"IBM Plex Mono",monospace}
+  .sliders{display:grid;grid-template-columns:1fr 1fr;gap:6px 26px;margin-top:8px}
+  @media(max-width:560px){.sliders{grid-template-columns:1fr}}
+  .sliders label{font-size:13.5px;font-weight:600;display:flex;justify-content:space-between;gap:10px}
+  .sliders label output{font-family:"IBM Plex Mono",monospace;font-weight:400;color:var(--muted)}
+
+  .player{margin-top:20px;border-top:1px solid var(--line);padding-top:18px}
+  .player h2,.controls h2{font-size:18px;margin:0 0 10px}
+  .wavewrap{position:relative;border:1px solid var(--line);border-radius:12px;background:var(--bar);overflow:hidden}
+  canvas#wave{display:block;width:100%;height:170px;touch-action:none;cursor:pointer}
+  .ruler{display:flex;justify-content:space-between;gap:12px;font-family:"IBM Plex Mono",monospace;
+    font-size:12.5px;color:var(--muted);margin-top:6px}
+  .ruler #rulerHint{flex:1;text-align:center}
+  @media(max-width:560px){.ruler #rulerHint{display:none}}
+  .transport{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+  .transport .time{font-family:"IBM Plex Mono",monospace;font-size:15px;margin-left:auto}
+  .segmented{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .segmented button{border:0;border-radius:0;min-height:44px}
+  .segmented button + button{border-left:1px solid var(--line)}
+
+  .controls{margin-top:20px;border-top:1px solid var(--line);padding-top:18px;
+    display:grid;grid-template-columns:repeat(3,1fr);gap:8px 28px}
+  .controls h2{grid-column:1/-1}
+  @media(max-width:760px){.controls{grid-template-columns:1fr}}
+  .ctl label{font-size:14px;font-weight:600;display:flex;justify-content:space-between;gap:10px}
+  .ctl label output{font-family:"IBM Plex Mono",monospace;font-weight:400;color:var(--muted)}
+  .ctl p{margin:2px 0 0;font-size:13px;color:var(--muted)}
+  .ctl .segmented{margin-top:8px}
+
+  .export{margin-top:20px;border-top:1px solid var(--line);padding-top:18px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px;padding:0;list-style:none}
+  .chips li{font-family:"IBM Plex Mono",monospace;font-size:12.5px;background:var(--panel2);
+    border-radius:7px;padding:5px 10px}
+  .chips li::before{content:"● ";color:var(--good)}
+
+  section.info{margin-top:36px;max-width:780px}
+  section.info h2{font-size:26px;margin:30px 0 10px;letter-spacing:-.01em}
+  section.info p,section.info li{color:var(--muted);font-size:16px}
+  section.info strong{color:var(--ink)}
+  .formula{font-family:"IBM Plex Mono",monospace;background:var(--panel);border:1px solid var(--line);
+    border-radius:10px;padding:12px 16px;color:var(--ink);overflow-x:auto;white-space:nowrap}
+  footer{margin-top:44px;color:var(--muted);font-size:13.5px;border-top:1px solid var(--line);padding-top:16px}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Mezclador automático Dugan multipista</h1>
+  <p class="lede">Suelta de <strong>2 a 4 grabaciones alineadas</strong>, una por micrófono —o prueba la
+  <strong>demo con 3 voces de verdad y fuga entre micros</strong>— y el algoritmo Dugan reparte la ganancia entre
+  ellas para bajar la fuga y el ruido de sala sin tocar al que habla. La ganancia total se queda clavada
+  en unidad (<strong>0,00 dB</strong>), puedes comparar la <strong>mezcla automática contra la suma sin
+  procesar</strong> sobre la forma de onda y exportar un <strong>WAV de 48 kHz y 24 bits</strong>, mono o
+  estéreo, sin salir del navegador.</p>
+
+  <div class="console">
+    <div class="statusbar" aria-live="polite">
+      <div class="row">
+        <span class="brand">DUGAN · REPARTO DE GANANCIA</span>
+        <span class="dim" id="sbFormat">Estéreo · 48 kHz · WAV 24 bits</span>
+        <span class="right" id="sbCount">0/4 pistas</span>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <span>Pistas: <span id="sbTracks">0 / 4</span></span>
+        <span>Suma de ganancias: <span id="sbGain">—</span></span>
+        <span>Máx. recorte de fuga: <span id="sbCut">—</span></span>
+        <span>Duración: <span id="sbDur">—</span></span>
+      </div>
+    </div>
+
+    <div class="pad">
+      <div class="drop" id="drop">
+        <h2>Pistas de cada voz (2 a 4 archivos alineados)</h2>
+        <p>Suelta aquí archivos WAV, MP3, FLAC, M4A u OGG, uno por micrófono y grabados a la vez.
+        Todo se remuestrea a 48 kHz, se pasa a mono por pista y se alinea desde el principio.
+        Nada se sube a ningún servidor: el procesado es en tu dispositivo.</p>
+        <div class="btnrow">
+          <button class="primary" id="btnChoose" type="button">Elegir 2–4 pistas</button>
+          <button id="btnDemo" type="button">Probar la demo con 3 voces de verdad</button>
+          <button id="btnClear" type="button" disabled>Vaciar todo</button>
+        </div>
+        <input class="sr" type="file" id="fileInput" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg,.opus" multiple>
+        <p class="note" id="status">Suelta 2–4 pistas alineadas o carga la demo para escuchar el efecto.</p>
+        <p class="note">En la demo hablan tres voces de verdad por turnos —«Hola, soy la primera voz…»,
+        «Yo soy la segunda voz…», «Y yo soy la tercera voz…»— cada una en su micro, con la fuga de las
+        demás y un poco de ruido de sala, como en una grabación real.</p>
+        <div class="progress" id="progress"><i></i></div>
+      </div>
+
+      <div class="tracks" id="tracks"></div>
+
+      <div class="player" id="playerBox" hidden>
+        <h2>Escucha comparada A/B</h2>
+        <div class="wavewrap"><canvas id="wave" aria-label="Forma de onda de la mezcla. Toca para buscar un punto."></canvas></div>
+        <div class="ruler"><span id="rulerStart">0:00</span><span id="rulerHint">color = voz que manda en cada momento</span><span id="rulerEnd">0:00</span></div>
+        <div class="transport">
+          <button class="primary" id="btnPlay" type="button">▶ Reproducir</button>
+          <button id="btnStop" type="button">■ Parar</button>
+          <span class="segmented" role="group" aria-label="Qué se escucha">
+            <button id="modeAuto" type="button" aria-pressed="true">Mezcla automática</button>
+            <button id="modeRaw" type="button" aria-pressed="false">Suma sin procesar</button>
+          </span>
+          <button id="btnLoop" type="button" aria-pressed="false">Repetir</button>
+          <span class="time" id="timeLabel">0:00 / 0:00</span>
+        </div>
+        <div class="ctl" style="margin-top:10px;max-width:420px">
+          <label for="zoom">Zoom de la forma de onda <output id="zoomOut">×1</output></label>
+          <input type="range" id="zoom" min="1" max="16" step="0.5" value="1">
+        </div>
+      </div>
+
+      <div class="controls" id="controlsBox" hidden>
+        <h2>Ajustes de la mezcla</h2>
+        <div class="ctl">
+          <label for="strength">Fuerza del automix <output id="strengthOut">100 %</output></label>
+          <input type="range" id="strength" min="0" max="100" step="5" value="100">
+          <p>100 % es Dugan puro. Al bajarlo, las pistas se igualan y vuelve parte de la fuga.</p>
+        </div>
+        <div class="ctl">
+          <label for="release">Suavidad al soltar <output id="releaseOut">180 ms</output></label>
+          <input type="range" id="release" min="40" max="700" step="10" value="180">
+          <p>Tiempo que tarda un micro en bajar cuando su voz calla. Más alto, más natural; más bajo, más recorte.</p>
+        </div>
+        <div class="ctl">
+          <label>Salida</label>
+          <span class="segmented" role="group" aria-label="Salida mono o estéreo">
+            <button id="outStereo" type="button" aria-pressed="true">Estéreo</button>
+            <button id="outMono" type="button" aria-pressed="false">Mono</button>
+          </span>
+          <p>En estéreo cada voz se coloca con su panorámica; en mono todo va al centro.</p>
+        </div>
+      </div>
+
+      <div class="export" id="exportBox" hidden>
+        <ul class="chips">
+          <li>Reparto Dugan a ganancia unidad</li>
+          <li>2–4 micros alineados</li>
+          <li>Comparativa A/B al instante</li>
+          <li>WAV 48 kHz · sin subir nada</li>
+        </ul>
+        <div class="btnrow left">
+          <button class="primary" id="btnExport" type="button">Descargar mezcla WAV 48 kHz / 24 bits</button>
+          <button id="btnExportRaw" type="button">Descargar la suma sin procesar</button>
+        </div>
+        <p class="note" id="exportNote"></p>
+      </div>
+    </div>
+  </div>
+
+  <section class="info">
+    <h2>Para qué sirve</h2>
+    <p>Cuando dos, tres o cuatro personas graban en la misma sala, cada micrófono abierto capta el ruido
+    de la habitación y la voz de los demás con un pelín de retraso. Sumar cuatro micros abiertos sube el
+    suelo de ruido unos 6 dB y crea ese sonido hueco de peine. Cortar o aplicar una puerta de ruido a cada
+    pausa lleva horas y se come los finales flojos de las palabras.</p>
+    <p>El sistema Dugan reparte un presupuesto fijo de ganancia entre los micrófonos de forma continua:
+    quien habla se queda natural y los micros en silencio bajan suavemente y se apartan. Como la suma de
+    ganancias es siempre 1, el nivel general no bombea cuando se turnan o se pisan al hablar.</p>
+
+    <h2>Qué hace</h2>
+    <ul>
+      <li><strong>Reparto de ganancia a unidad.</strong> En cada instante las ganancias de todas las pistas
+      suman 1,00 (0,00 dB), así el ruido de sala no sube y baja con los turnos de palabra.</li>
+      <li><strong>Lectura de atenuación por pista.</strong> Ves la ganancia en directo de cada micro durante
+      la reproducción, su atenuación media y su pico, y puedes dar prioridad a una voz entre 0,5× y 2,0×.</li>
+      <li><strong>Comparativa A/B al instante.</strong> Cambia entre la mezcla Dugan y la suma cruda sin
+      perder el punto de reproducción, tocando la forma de onda para buscar.</li>
+      <li><strong>Exportación WAV 48 kHz y 24 bits.</strong> Remuestrea lo que venga a otra frecuencia,
+      rellena con silencio las pistas más cortas y entrega la mezcla en mono o con una panorámica suave.</li>
+    </ul>
+
+    <h2>Cómo funciona</h2>
+    <p>Cada archivo se decodifica en tu dispositivo, se pasa a mono y se remuestrea a 48 kHz. Después se
+    sigue la envolvente de cada canal, con ataque rápido y caída suave, y a cada micro se le asigna:</p>
+    <p class="formula">g<sub>i</sub> = w<sub>i</sub> · e<sub>i</sub> / Σ (w<sub>j</sub> · e<sub>j</sub>)</p>
+    <p>donde <em>e</em> es la envolvente de la pista y <em>w</em> su prioridad. Las ganancias se suavizan
+    para que no haya chasquidos y se renormalizan para que sumen siempre 1. La mezcla final se codifica
+    como WAV de 24 bits en memoria y se descarga directamente.</p>
+    <p><strong>Consejo:</strong> las pistas tienen que estar alineadas, grabadas a la vez y empezando en el
+    mismo punto. Si una empieza tarde, la fuga no coincidirá con la voz y el recorte perderá eficacia.
+    Con archivos muy largos el teléfono tardará un poco: el procesado va por tramos y verás el avance.</p>
+  </section>
+
+  <footer>Mezclador automático Dugan · Todo el audio se procesa en tu navegador, sin cuentas ni subidas.</footer>
+</main>
+<footer style="text-align:center;padding:24px 18px 40px;color:var(--muted);font-size:14px">Creado por © panchomira</footer>
+
+
+<script>
+(function(){
+"use strict";
+var SR = 48000, BLOCK = 480; // bloque de 10 ms para lecturas y colores
+var COLORS = ["#0e7c86","#c25e10","#5b5bd6","#a03d7c"];
+var $ = function(id){ return document.getElementById(id); };
+
+var tracks = [];        // {name,data,duration,peak,rms,weight,pan,panTouched}
+var mix = null;         // {autoL,autoR,raw,blockGains,dominant,length,stats}
+var ctx = null;
+var buffers = {};       // auto / raw / soloN
+var source = null, playing = false, startedAt = 0, offset = 0, loop = false;
+var mode = "auto";      // auto | raw | solo0..
+var stereo = true, strength = 1, releaseMs = 180, zoom = 1, viewStart = 0;
+var mixToken = 0, debounce = null, raf = null;
+
+function fmt(t){
+  if(!isFinite(t) || t < 0) t = 0;
+  var m = Math.floor(t/60), s = Math.floor(t%60);
+  return m + ":" + (s<10?"0":"") + s;
+}
+function db(v){ return v <= 0.00001 ? "-∞ dB" : (20*Math.log10(v)).toFixed(1).replace(".",",") + " dB"; }
+function num(v,d){ return v.toFixed(d).replace(".",","); }
+function setStatus(msg, kind){
+  var el = $("status"); el.textContent = msg;
+  el.className = "note" + (kind ? " " + kind : "");
+}
+function setProgress(p){
+  var bar = $("progress");
+  if(p === null){ bar.classList.remove("on"); return; }
+  bar.classList.add("on");
+  bar.firstElementChild.style.width = Math.round(p*100) + "%";
+}
+function ensureCtx(){
+  if(ctx) { if(ctx.state === "suspended") ctx.resume(); return ctx; }
+  var AC = window.AudioContext || window.webkitAudioContext;
+  try { ctx = new AC({sampleRate: SR}); } catch(e){ ctx = new AC(); }
+  return ctx;
+}
+function resampleLinear(data, from, to){
+  if(from === to) return data;
+  var n = Math.round(data.length * to / from), out = new Float32Array(n), ratio = from/to;
+  for(var i=0;i<n;i++){
+    var pos = i*ratio, j = Math.floor(pos), f = pos-j;
+    var a = data[j] || 0, b = (j+1 < data.length) ? data[j+1] : a;
+    out[i] = a + (b-a)*f;
+  }
+  return out;
+}
+function trackStats(data){
+  var peak = 0, sum = 0;
+  for(var i=0;i<data.length;i++){ var a = Math.abs(data[i]); if(a>peak)peak=a; sum += data[i]*data[i]; }
+  return { peak: peak, rms: Math.sqrt(sum/Math.max(1,data.length)) };
+}
+function defaultPans(n){
+  if(n===2) return [-0.35,0.35];
+  if(n===3) return [-0.45,0,0.45];
+  if(n===4) return [-0.55,-0.18,0.18,0.55];
+  return [0];
+}
+function refreshDefaultPans(){
+  var pans = defaultPans(tracks.length);
+  tracks.forEach(function(t,i){ if(!t.panTouched) t.pan = pans[i] || 0; });
+}
+
+/* ---------- carga de archivos ---------- */
+function decodeFile(file){
+  ensureCtx();
+  return file.arrayBuffer().then(function(buf){
+    return ctx.decodeAudioData(buf);
+  }).then(function(audio){
+    var n = audio.length, mono = new Float32Array(n);
+    for(var c=0;c<audio.numberOfChannels;c++){
+      var ch = audio.getChannelData(c);
+      for(var i=0;i<n;i++) mono[i] += ch[i]/audio.numberOfChannels;
+    }
+    mono = resampleLinear(mono, audio.sampleRate, SR);
+    var st = trackStats(mono);
+    return { name: file.name, data: mono, duration: mono.length/SR,
+             peak: st.peak, rms: st.rms, weight: 1, pan: 0, panTouched: false };
+  });
+}
+function addFiles(files){
+  var list = Array.prototype.slice.call(files).filter(function(f){
+    return /^audio\//.test(f.type) || /\.(wav|mp3|flac|m4a|ogg|opus|aac|aif|aiff)$/i.test(f.name);
+  });
+  if(!list.length){ setStatus("Eso no parece audio. Suelta archivos WAV, MP3, FLAC, M4A u OGG.", "bad"); return; }
+  var room = 4 - tracks.length;
+  if(room <= 0){ setStatus("Ya tienes 4 pistas, el máximo. Quita una para meter otra.", "warn"); return; }
+  if(list.length > room){
+    setStatus("Solo caben " + room + " pista(s) más: se cargan las primeras " + room + ".", "warn");
+    list = list.slice(0, room);
+  }
+  setStatus("Decodificando " + list.length + " archivo(s)…");
+  var chain = Promise.resolve(), failed = [];
+  list.forEach(function(f){
+    chain = chain.then(function(){
+      return decodeFile(f).then(function(t){ tracks.push(t); })
+        .catch(function(){ failed.push(f.name); });
+    });
+  });
+  chain.then(function(){
+    refreshDefaultPans(); renderTracks(); scheduleMix();
+    if(failed.length) setStatus("No se pudo leer: " + failed.join(", ") + ". El resto está cargado.", "bad");
+    else if(tracks.length < 2) setStatus("Una pista cargada. Añade al menos otra para que el Dugan reparta.", "warn");
+    else setStatus(tracks.length + " pistas cargadas. Mezclando…");
+  });
+}
+
+/* ---------- demo: 3 voces de verdad con fuga entre micros ---------- */
+var DEMO_PHRASES = [
+  { voice:0, file:"assets/demo-voz1.mp3", gapAfter:0.15 },
+  { voice:1, file:"assets/demo-voz2.mp3", gapAfter:0.15 },
+  { voice:2, file:"assets/demo-voz3.mp3", gapAfter:0.35 },
+  { voice:0, file:"assets/demo-voz4.mp3", gapAfter:-0.18 },
+  { voice:1, file:"assets/demo-voz5.mp3", gapAfter:-0.18 },
+  { voice:2, file:"assets/demo-voz6.mp3", gapAfter:0 }
+];
+function decodeDemoPhrase(file){
+  ensureCtx();
+  return fetch(file).then(function(r){
+    if(!r.ok) throw new Error(file);
+    return r.arrayBuffer();
+  }).then(function(buf){
+    return ctx.decodeAudioData(buf);
+  }).then(function(audio){
+    var n = audio.length, mono = new Float32Array(n);
+    for(var c=0;c<audio.numberOfChannels;c++){
+      var ch = audio.getChannelData(c);
+      for(var i=0;i<n;i++) mono[i] += ch[i]/audio.numberOfChannels;
+    }
+    mono = resampleLinear(mono, audio.sampleRate, SR);
+    // recortar silencios de cabeza y cola, dejando un pelín de aire
+    var first = 0, last = mono.length - 1;
+    while(first < mono.length && Math.abs(mono[first]) < 0.015) first++;
+    while(last > first && Math.abs(mono[last]) < 0.015) last--;
+    var pad = Math.floor(0.06*SR);
+    first = Math.max(0, first - pad);
+    last = Math.min(mono.length - 1, last + pad);
+    var out = mono.slice(first, last + 1);
+    // fundidos cortos para que no chasque al colocar cada frase
+    var fade = Math.min(Math.floor(0.008*SR), Math.floor(out.length/2));
+    for(var j=0;j<fade;j++){
+      var g = j/fade;
+      out[j] *= g;
+      out[out.length-1-j] *= g;
+    }
+    return out;
+  });
+}
+function makeDemo(){
+  return Promise.all(DEMO_PHRASES.map(function(ph){ return decodeDemoPhrase(ph.file); }))
+  .then(function(phrases){
+    // colocar las frases por turnos en una línea de tiempo común
+    var cursor = 0.35, starts = [];
+    phrases.forEach(function(data, i){
+      starts.push(cursor);
+      cursor += data.length/SR + DEMO_PHRASES[i].gapAfter;
+    });
+    var dur = cursor + 0.7, n = Math.ceil(dur*SR);
+    var clean = [new Float32Array(n), new Float32Array(n), new Float32Array(n)];
+    phrases.forEach(function(data, i){
+      var off = Math.floor(starts[i]*SR), dest = clean[DEMO_PHRASES[i].voice];
+      for(var j=0;j<data.length && off+j<n;j++) dest[off+j] += data[j]*0.9;
+    });
+    // semilla fija para que el ruido de sala suene igual siempre
+    var seed = 1234567;
+    function rnd(){ seed = (seed*1103515245 + 12345) % 2147483648; return seed/2147483648; }
+    var names = ["Demo · Voz 1 de verdad (micro 1)","Demo · Voz 2 de verdad (micro 2)","Demo · Voz 3 de verdad (micro 3)"];
+    tracks = clean.map(function(own, v){
+      var data = new Float32Array(n), delay = Math.floor(0.018*SR);
+      var lp = [0,0,0], noiseLp = 0;
+      for(var i=0;i<n;i++){
+        var s = own[i];
+        for(var o=0;o<3;o++){
+          if(o===v) continue;
+          var src = i-delay >= 0 ? clean[o][i-delay] : 0;
+          lp[o] += 0.18*(src - lp[o]);       // la fuga llega apagada, como en la sala
+          s += 0.32 * lp[o];
+        }
+        noiseLp += 0.02*((rnd()*2-1) - noiseLp);
+        s += noiseLp * 0.025;                // ruido de sala
+        data[i] = s;
+      }
+      var st = trackStats(data);
+      return { name: names[v], data: data, duration: dur, peak: st.peak, rms: st.rms,
+               weight: 1, pan: 0, panTouched: false };
+    });
+    refreshDefaultPans();
+  });
+}
+
+/* ---------- algoritmo Dugan ---------- */
+function scheduleMix(){
+  clearTimeout(debounce);
+  debounce = setTimeout(recompute, 60);
+}
+function recompute(){
+  var token = ++mixToken;
+  stopSource();
+  var wasPlaying = playing, pos = offset;
+  playing = false; updatePlayBtn();
+  if(tracks.length < 2){
+    mix = null; buffers = {};
+    $("playerBox").hidden = true; $("controlsBox").hidden = true; $("exportBox").hidden = true;
+    updateStatusBar(); renderTrackStats(); return;
+  }
+  var N = tracks.length;
+  var length = 0;
+  tracks.forEach(function(t){ length = Math.max(length, t.data.length); });
+  var blocks = Math.ceil(length/BLOCK);
+  var autoL = new Float32Array(length);
+  var autoR = stereo ? new Float32Array(length) : null;
+  var raw = new Float32Array(length);
+  var blockGains = tracks.map(function(){ return new Float32Array(blocks); });
+  var panL = [], panR = [], weights = [];
+  tracks.forEach(function(t){
+    weights.push(t.weight);
+    if(stereo){
+      var ang = (t.pan+1)*Math.PI/4;
+      panL.push(Math.cos(ang)); panR.push(Math.sin(ang));
+    } else { panL.push(1); panR.push(0); }
+  });
+  var env = new Float64Array(N), gain = new Float64Array(N);
+  for(var k=0;k<N;k++) gain[k] = 1/N;
+  var atkEnv = 1 - Math.exp(-1/(0.004*SR));          // ataque de envolvente ~4 ms
+  var relEnv = 1 - Math.exp(-1/(0.090*SR));          // caída de envolvente ~90 ms
+  var atkGain = 1 - Math.exp(-1/(0.006*SR));         // subida de ganancia ~6 ms
+  var relGain = 1 - Math.exp(-1/((releaseMs/1000)*SR));
+  var equal = 1/N, floor = 0.0006;
+  var peakAuto = 0, peakRaw = 0;
+  var CHUNK = SR*4, i = 0;
+  setProgress(0);
+  setStatus("Mezclando con reparto Dugan…");
+
+  function step(){
+    if(token !== mixToken) return;                    // llegó un cambio nuevo
+    var end = Math.min(length, i + CHUNK);
+    for(; i<end; i++){
+      var sumW = 0, rawSum = 0, b = (i/BLOCK)|0;
+      var xs = step.xs;
+      for(var j=0;j<N;j++){
+        var d = tracks[j].data;
+        var x = i < d.length ? d[i] : 0;
+        xs[j] = x; rawSum += x;
+        var a = x < 0 ? -x : x;
+        env[j] += (a > env[j] ? atkEnv : relEnv) * (a - env[j]);
+        sumW += weights[j] * (env[j] + floor);
+      }
+      var gSum = 0;
+      for(j=0;j<N;j++){
+        var target = weights[j]*(env[j]+floor)/sumW;
+        target = equal + strength*(target-equal);
+        gain[j] += (target > gain[j] ? atkGain : relGain) * (target - gain[j]);
+        gSum += gain[j];
+      }
+      var l = 0, r = 0;
+      for(j=0;j<N;j++){
+        var g = gain[j]/gSum;                          // renormalizar: suma siempre 1
+        blockGains[j][b] += g;
+        l += g*xs[j]*panL[j];
+        if(stereo) r += g*xs[j]*panR[j];
+      }
+      autoL[i] = l; if(stereo) autoR[i] = r; raw[i] = rawSum;
+      var pa = Math.max(Math.abs(l), stereo ? Math.abs(r) : 0);
+      if(pa > peakAuto) peakAuto = pa;
+      if(Math.abs(rawSum) > peakRaw) peakRaw = Math.abs(rawSum);
+    }
+    setProgress(length ? i/length : 1);
+    if(i < length){ setTimeout(step, 0); return; }
+    finish();
+  }
+  step.xs = new Float64Array(4);
+
+  function finish(){
+    // medias por bloque y voz dominante
+    var dominant = new Uint8Array(blocks);
+    var avgGain = [], minGain = [];
+    for(var j=0;j<N;j++){
+      var s = 0, mn = 1;
+      for(var b=0;b<blocks;b++){
+        var cnt = Math.min(BLOCK, length - b*BLOCK);
+        blockGains[j][b] /= Math.max(1,cnt);
+        s += blockGains[j][b];
+        if(blockGains[j][b] < mn) mn = blockGains[j][b];
+      }
+      avgGain.push(s/Math.max(1,blocks)); minGain.push(mn);
+    }
+    for(b=0;b<blocks;b++){
+      var best = 0;
+      for(j=1;j<N;j++) if(blockGains[j][b] > blockGains[best][b]) best = j;
+      dominant[b] = best;
+    }
+    // seguridad de pico: si algo pasa de 0,99 se baja todo por igual y se avisa
+    var safeAuto = peakAuto > 0.99 ? 0.99/peakAuto : 1;
+    var safeRaw  = peakRaw  > 0.99 ? 0.99/peakRaw  : 1;
+    if(safeAuto < 1 || safeRaw < 1){
+      for(var i2=0;i2<length;i2++){
+        autoL[i2] *= safeAuto; if(stereo) autoR[i2] *= safeAuto; raw[i2] *= safeRaw;
+      }
+      peakAuto *= safeAuto; peakRaw *= safeRaw;
+    }
+    var maxCut = Math.min.apply(null, minGain);
+    mix = { autoL:autoL, autoR:autoR, raw:raw, blockGains:blockGains, dominant:dominant,
+            length:length, duration:length/SR,
+            stats:{ avgGain:avgGain, minGain:minGain, maxCut:maxCut,
+                    peakAuto:peakAuto, peakRaw:peakRaw, safeAuto:safeAuto, safeRaw:safeRaw } };
+    buffers = {};
+    offset = Math.min(pos, mix.duration);
+    setProgress(null);
+    $("playerBox").hidden = false; $("controlsBox").hidden = false; $("exportBox").hidden = false;
+    var durs = tracks.map(function(t){ return t.duration; });
+    var spread = Math.max.apply(null,durs) - Math.min.apply(null,durs);
+    var msg = "Mezcla lista: " + N + " pistas, " + fmt(mix.duration) + ". Compara A/B y descarga cuando te guste.";
+    if(spread > 0.5) msg += " Ojo: las pistas difieren " + num(spread,1) + " s; la corta se rellena con silencio.";
+    if(safeAuto < 1) msg += " Se ha bajado el nivel " + db(safeAuto) + " para no saturar.";
+    setStatus(msg, spread > 0.5 ? "warn" : null);
+    $("exportNote").textContent = "Pico de la mezcla: " + db(peakAuto) +
+      " · pico de la suma cruda: " + db(peakRaw) +
+      (safeRaw < 1 ? " (la suma cruda se ha bajado " + db(safeRaw) + " para escucharla sin saturar)" : "");
+    updateStatusBar(); renderTrackStats(); drawWave(); updateTime();
+    if(wasPlaying) play();
+  }
+  step();
+}
+
+/* ---------- interfaz de pistas ---------- */
+function renderTracks(){
+  var box = $("tracks"); box.innerHTML = "";
+  tracks.forEach(function(t, idx){
+    var el = document.createElement("div"); el.className = "track";
+    el.innerHTML =
+      '<div class="head"><span class="dot" style="background:'+COLORS[idx]+'"></span>' +
+      '<span class="name"></span><span class="meta"></span><span class="spacer"></span>' +
+      '<button type="button" data-act="solo" aria-pressed="false">Escuchar sola</button>' +
+      '<button type="button" data-act="remove">Quitar</button></div>' +
+      '<div class="gainline"><div class="gainbar"><i style="background:'+COLORS[idx]+'"></i></div>' +
+      '<span class="gaindb">—</span></div>' +
+      '<div class="stats"></div>' +
+      '<div class="sliders">' +
+        '<div><label>Prioridad <output></output></label>' +
+        '<input type="range" data-k="weight" min="0.5" max="2" step="0.05" aria-label="Prioridad de esta pista"></div>' +
+        '<div><label>Panorámica <output></output></label>' +
+        '<input type="range" data-k="pan" min="-1" max="1" step="0.05" aria-label="Panorámica de esta pista"></div>' +
+      '</div>';
+    el.querySelector(".name").textContent = t.name;
+    el.querySelector(".meta").textContent = fmt(t.duration) + " · pico " + db(t.peak) + " · RMS " + db(t.rms);
+    var wIn = el.querySelector('[data-k="weight"]'), pIn = el.querySelector('[data-k="pan"]');
+    var outs = el.querySelectorAll("output");
+    wIn.value = t.weight; pIn.value = t.pan;
+    function labels(){
+      outs[0].textContent = num(t.weight,2) + "×";
+      outs[1].textContent = Math.abs(t.pan) < 0.03 ? "centro" :
+        (t.pan < 0 ? "izq. " : "der. ") + Math.round(Math.abs(t.pan)*100) + " %";
+    }
+    labels();
+    wIn.addEventListener("input", function(){ t.weight = parseFloat(wIn.value); labels(); scheduleMix(); });
+    pIn.addEventListener("input", function(){
+      t.pan = parseFloat(pIn.value); t.panTouched = true; labels();
+      if(stereo) scheduleMix();
+    });
+    el.querySelector('[data-act="remove"]').addEventListener("click", function(){
+      stopAll(); tracks.splice(idx,1);
+      if(mode === "solo"+idx) mode = "auto";
+      refreshDefaultPans(); renderTracks(); scheduleMix();
+      setStatus(tracks.length ? tracks.length + " pista(s) en la mesa." : "Mesa vacía. Suelta 2–4 pistas o carga la demo.");
+    });
+    el.querySelector('[data-act="solo"]').addEventListener("click", function(){
+      if(mode === "solo"+idx){ switchMode("auto"); }
+      else { switchMode("solo"+idx); if(!playing) play(); }
+    });
+    box.appendChild(el);
+  });
+  $("btnClear").disabled = tracks.length === 0;
+  updateStatusBar(); renderTrackStats(); syncModeButtons();
+}
+function renderTrackStats(){
+  var els = $("tracks").children;
+  for(var i=0;i<els.length;i++){
+    var stats = els[i].querySelector(".stats");
+    if(mix && mix.stats.avgGain[i] !== undefined){
+      stats.textContent = "atenuación media " + db(mix.stats.avgGain[i]) +
+        " · máxima " + db(mix.stats.minGain[i]);
+      if(!playing) setGainUI(i, mix.stats.avgGain[i], "media");
+    } else {
+      stats.textContent = tracks.length < 2 ? "esperando otra pista para repartir" : "";
+      setGainUI(i, 0, null);
+    }
+  }
+}
+function setGainUI(i, g, tag){
+  var el = $("tracks").children[i]; if(!el) return;
+  el.querySelector(".gainbar i").style.width = Math.min(100, g*100) + "%";
+  el.querySelector(".gaindb").textContent = tag === null ? "—" :
+    num(g,2) + " · " + db(g) + (tag ? " " + tag : "");
+}
+function updateStatusBar(){
+  $("sbCount").textContent = tracks.length + "/4 pistas";
+  $("sbTracks").textContent = tracks.length + " / 4";
+  $("sbFormat").textContent = (stereo ? "Estéreo" : "Mono") + " · 48 kHz · WAV 24 bits";
+  if(mix){
+    $("sbGain").textContent = "1,00 (0,00 dB)";
+    $("sbCut").textContent = db(mix.stats.maxCut);
+    $("sbDur").textContent = fmt(mix.duration);
+  } else {
+    $("sbGain").textContent = "—"; $("sbCut").textContent = "—"; $("sbDur").textContent = "—";
+  }
+}
+
+/* ---------- reproducción ---------- */
+function getBuffer(which){
+  ensureCtx();
+  if(buffers[which]) return buffers[which];
+  var buf;
+  if(which === "auto"){
+    buf = ctx.createBuffer(stereo ? 2 : 1, mix.length, SR);
+    buf.copyToChannel(mix.autoL, 0);
+    if(stereo) buf.copyToChannel(mix.autoR, 1);
+  } else if(which === "raw"){
+    buf = ctx.createBuffer(1, mix.length, SR);
+    buf.copyToChannel(mix.raw, 0);
+  } else {
+    var t = tracks[parseInt(which.slice(4),10)];
+    buf = ctx.createBuffer(1, t.data.length, SR);
+    buf.copyToChannel(t.data, 0);
+  }
+  buffers[which] = buf;
+  return buf;
+}
+function currentPos(){
+  if(!mix) return 0;
+  if(!playing) return offset;
+  var p = offset + (ctx.currentTime - startedAt);
+  if(loop) p = p % mix.duration;
+  return Math.min(p, mix.duration);
+}
+function stopSource(){
+  if(source){ try{ source.onended = null; source.stop(); }catch(e){} source = null; }
+  if(raf) cancelAnimationFrame(raf); raf = null;
+}
+function play(){
+  if(!mix) return;
+  ensureCtx();
+  stopSource();
+  if(offset >= mix.duration - 0.02) offset = 0;
+  source = ctx.createBufferSource();
+  source.buffer = getBuffer(mode);
+  source.loop = loop;
+  source.connect(ctx.destination);
+  source.onended = function(){
+    if(!loop && playing){ playing = false; offset = 0; updatePlayBtn(); renderTrackStats(); drawWave(); updateTime(); }
+  };
+  startedAt = ctx.currentTime;
+  source.start(0, offset % mix.duration);
+  playing = true; updatePlayBtn(); tick();
+}
+function pause(){
+  offset = currentPos(); playing = false; stopSource();
+  updatePlayBtn(); renderTrackStats(); drawWave(); updateTime();
+}
+function stopAll(){
+  playing = false; offset = 0; stopSource();
+  updatePlayBtn(); if(mix){ renderTrackStats(); drawWave(); updateTime(); }
+}
+function switchMode(next){
+  var pos = currentPos(), was = playing;
+  mode = next; syncModeButtons();
+  if(was){ offset = pos; play(); }
+}
+function syncModeButtons(){
+  $("modeAuto").setAttribute("aria-pressed", mode === "auto" ? "true" : "false");
+  $("modeRaw").setAttribute("aria-pressed", mode === "raw" ? "true" : "false");
+  var els = $("tracks").children;
+  for(var i=0;i<els.length;i++){
+    var b = els[i].querySelector('[data-act="solo"]');
+    var on = mode === "solo"+i;
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+    b.textContent = on ? "Volver a la mezcla" : "Escuchar sola";
+  }
+}
+function updatePlayBtn(){
+  $("btnPlay").textContent = playing ? "❚❚ Pausa" : "▶ Reproducir";
+}
+function updateTime(){
+  if(!mix) return;
+  $("timeLabel").textContent = fmt(currentPos()) + " / " + fmt(mix.duration);
+}
+function tick(){
+  if(!playing) return;
+  var pos = currentPos();
+  updateTime();
+  var b = Math.min(mix.dominant.length-1, Math.floor(pos*SR/BLOCK));
+  for(var i=0;i<tracks.length;i++) setGainUI(i, mix.blockGains[i][b], null);
+  // la ventana sigue al cabezal si hay zoom
+  var viewDur = mix.duration/zoom;
+  if(zoom > 1 && (pos < viewStart || pos > viewStart + viewDur)){
+    viewStart = clampView(pos - viewDur*0.15);
+  }
+  drawWave();
+  raf = requestAnimationFrame(tick);
+}
+function clampView(v){
+  if(!mix) return 0;
+  var viewDur = mix.duration/zoom;
+  return Math.max(0, Math.min(v, Math.max(0, mix.duration - viewDur)));
+}
+
+/* ---------- forma de onda ---------- */
+function drawWave(){
+  var canvas = $("wave");
+  if(!mix || $("playerBox").hidden) return;
+  var dpr = window.devicePixelRatio || 1;
+  var w = canvas.clientWidth, h = 170;
+  if(canvas.width !== Math.round(w*dpr)){ canvas.width = Math.round(w*dpr); canvas.height = Math.round(h*dpr); }
+  var g = canvas.getContext("2d");
+  g.setTransform(dpr,0,0,dpr,0,0);
+  g.fillStyle = "#111110"; g.fillRect(0,0,w,h);
+  var viewDur = mix.duration/zoom;
+  viewStart = clampView(viewStart);
+  var startS = Math.floor(viewStart*SR), endS = Math.min(mix.length, Math.ceil((viewStart+viewDur)*SR));
+  var pos = currentPos(), mid = h/2;
+  // rejilla cada segundo (o cada 5/10 según zoom)
+  var stepSec = viewDur > 120 ? 30 : viewDur > 40 ? 10 : viewDur > 15 ? 5 : 1;
+  g.strokeStyle = "rgba(255,255,255,.09)"; g.lineWidth = 1;
+  for(var s = Math.ceil(viewStart/stepSec)*stepSec; s < viewStart+viewDur; s += stepSec){
+    var gx = (s - viewStart)/viewDur*w;
+    g.beginPath(); g.moveTo(gx,0); g.lineTo(gx,h); g.stroke();
+  }
+  g.strokeStyle = "rgba(255,255,255,.25)";
+  g.beginPath(); g.moveTo(0,mid); g.lineTo(w,mid); g.stroke();
+  var perPx = Math.max(1, (endS-startS)/w);
+  for(var x=0;x<w;x++){
+    var a = Math.floor(startS + x*perPx), b2 = Math.min(endS, Math.floor(a+perPx));
+    var peak = 0, stride = Math.max(1, Math.floor((b2-a)/64));
+    for(var i=a;i<b2;i+=stride){
+      var v = Math.abs(mix.autoL[i]);
+      if(mix.autoR) v = Math.max(v, Math.abs(mix.autoR[i]));
+      if(v>peak) peak = v;
+    }
+    var t = viewStart + (x/w)*viewDur;
+    var blk = Math.min(mix.dominant.length-1, Math.floor(t*SR/BLOCK));
+    g.fillStyle = COLORS[mix.dominant[blk]];
+    g.globalAlpha = t <= pos ? 1 : 0.45;
+    var ph = Math.max(1.5, peak*(h/2-6));
+    g.fillRect(x, mid-ph, 1, ph*2);
+  }
+  g.globalAlpha = 1;
+  if(pos >= viewStart && pos <= viewStart+viewDur){
+    var px = (pos-viewStart)/viewDur*w;
+    g.fillStyle = "#f5f2e8"; g.fillRect(px-1, 0, 2, h);
+  }
+  $("rulerStart").textContent = fmt(viewStart);
+  $("rulerEnd").textContent = fmt(Math.min(mix.duration, viewStart+viewDur));
+}
+function seekFromEvent(ev){
+  if(!mix) return;
+  var rect = $("wave").getBoundingClientRect();
+  var frac = Math.max(0, Math.min(1, (ev.clientX-rect.left)/rect.width));
+  var t = viewStart + frac*(mix.duration/zoom);
+  var was = playing;
+  offset = Math.min(t, mix.duration-0.01);
+  if(was) play(); else { drawWave(); updateTime(); }
+}
+
+/* ---------- exportación WAV 24 bits ---------- */
+function encodeWav(channels){
+  var n = channels[0].length, ch = channels.length;
+  var bytes = 44 + n*ch*3;
+  var buf = new ArrayBuffer(bytes), v = new DataView(buf);
+  function str(off,s){ for(var i=0;i<s.length;i++) v.setUint8(off+i, s.charCodeAt(i)); }
+  str(0,"RIFF"); v.setUint32(4, bytes-8, true); str(8,"WAVE");
+  str(12,"fmt "); v.setUint32(16,16,true); v.setUint16(20,1,true);
+  v.setUint16(22,ch,true); v.setUint32(24,SR,true);
+  v.setUint32(28, SR*ch*3, true); v.setUint16(32, ch*3, true); v.setUint16(34,24,true);
+  str(36,"data"); v.setUint32(40, n*ch*3, true);
+  var off = 44;
+  for(var i=0;i<n;i++){
+    for(var c=0;c<ch;c++){
+      var s = Math.max(-1, Math.min(1, channels[c][i]));
+      var val = Math.round(s * 8388607);
+      if(val < 0) val += 16777216;
+      v.setUint8(off, val & 255); v.setUint8(off+1, (val>>8)&255); v.setUint8(off+2, (val>>16)&255);
+      off += 3;
+    }
+  }
+  return new Blob([buf], {type:"audio/wav"});
+}
+function download(blob, name){
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+}
+
+/* ---------- eventos ---------- */
+var drop = $("drop"), fileInput = $("fileInput");
+$("btnChoose").addEventListener("click", function(){ fileInput.click(); });
+fileInput.addEventListener("change", function(){
+  if(fileInput.files.length) addFiles(fileInput.files);
+  fileInput.value = "";
+});
+["dragenter","dragover"].forEach(function(ev){
+  document.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.add("over"); });
+});
+["dragleave","drop"].forEach(function(ev){
+  document.addEventListener(ev, function(e){
+    e.preventDefault();
+    if(ev === "drop" && e.dataTransfer && e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
+    drop.classList.remove("over");
+  });
+});
+$("btnDemo").addEventListener("click", function(){
+  var btn = $("btnDemo");
+  if(btn.disabled) return;
+  stopAll(); mode = "auto"; offset = 0; viewStart = 0;
+  btn.disabled = true;
+  setStatus("Cargando las tres voces de verdad…");
+  makeDemo().then(function(){
+    btn.disabled = false;
+    renderTracks(); scheduleMix();
+  }).catch(function(){
+    btn.disabled = false;
+    setStatus("No se han podido cargar las voces de la demo. Comprueba la conexión y vuelve a intentarlo.", "bad");
+  });
+});
+$("btnClear").addEventListener("click", function(){
+  stopAll(); tracks = []; mode = "auto"; offset = 0; viewStart = 0;
+  renderTracks(); scheduleMix();
+  setStatus("Mesa vacía. Suelta 2–4 pistas o carga la demo.");
+});
+$("btnPlay").addEventListener("click", function(){ playing ? pause() : play(); });
+$("btnStop").addEventListener("click", stopAll);
+$("modeAuto").addEventListener("click", function(){ switchMode("auto"); });
+$("modeRaw").addEventListener("click", function(){ switchMode("raw"); });
+$("btnLoop").addEventListener("click", function(){
+  loop = !loop;
+  $("btnLoop").setAttribute("aria-pressed", loop ? "true" : "false");
+  if(playing){ offset = currentPos(); play(); }
+});
+var scrubbing = false;
+$("wave").addEventListener("pointerdown", function(e){
+  scrubbing = true; $("wave").setPointerCapture(e.pointerId); seekFromEvent(e);
+});
+$("wave").addEventListener("pointermove", function(e){ if(scrubbing) seekFromEvent(e); });
+$("wave").addEventListener("pointerup", function(){ scrubbing = false; });
+$("zoom").addEventListener("input", function(){
+  zoom = parseFloat($("zoom").value);
+  $("zoomOut").textContent = "×" + num(zoom, zoom % 1 ? 1 : 0);
+  if(mix) viewStart = clampView(currentPos() - (mix.duration/zoom)/2);
+  drawWave();
+});
+$("strength").addEventListener("input", function(){
+  strength = parseInt($("strength").value,10)/100;
+  $("strengthOut").textContent = $("strength").value + " %";
+  scheduleMix();
+});
+$("release").addEventListener("input", function(){
+  releaseMs = parseInt($("release").value,10);
+  $("releaseOut").textContent = releaseMs + " ms";
+  scheduleMix();
+});
+function setStereo(v){
+  if(stereo === v) return;
+  stereo = v;
+  $("outStereo").setAttribute("aria-pressed", stereo ? "true" : "false");
+  $("outMono").setAttribute("aria-pressed", stereo ? "false" : "true");
+  updateStatusBar(); scheduleMix();
+}
+$("outStereo").addEventListener("click", function(){ setStereo(true); });
+$("outMono").addEventListener("click", function(){ setStereo(false); });
+$("btnExport").addEventListener("click", function(){
+  if(!mix) return;
+  setStatus("Codificando el WAV de 24 bits…");
+  setTimeout(function(){
+    download(encodeWav(stereo ? [mix.autoL, mix.autoR] : [mix.autoL]),
+             "mezcla-dugan-48khz-24bit-" + (stereo ? "estereo" : "mono") + ".wav");
+    setStatus("Mezcla descargada: WAV 48 kHz, 24 bits, " + (stereo ? "estéreo" : "mono") + ".");
+  }, 30);
+});
+$("btnExportRaw").addEventListener("click", function(){
+  if(!mix) return;
+  setTimeout(function(){
+    download(encodeWav([mix.raw]), "suma-sin-procesar-48khz-24bit.wav");
+    setStatus("Suma sin procesar descargada (mono, 48 kHz, 24 bits).");
+  }, 30);
+});
+window.addEventListener("resize", drawWave);
+updateStatusBar();
+})();
+</script>
+</body>
+</html>
